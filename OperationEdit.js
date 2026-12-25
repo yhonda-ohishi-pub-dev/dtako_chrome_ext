@@ -9,10 +9,12 @@ port.onMessage.addListener(function (msg) {
   if (msg.carinput) {
     console.log("Operation: carinput value:", msg.carinput);
 
-    chrome.storage.sync.get(['searchVal'], (options) => {
+    chrome.storage.sync.get(['searchVal', 'filterEnabled'], (options) => {
       console.log("Retrieved searchVal from storage:", options.searchVal);
 
-      if (options.searchVal) {
+      if (options.filterEnabled === false) {
+        console.log("Filter is off");
+      } else if (options.searchVal) {
         console.log("Clicking btnConfig1");
         $("#btnConfig1").click();
       } else {

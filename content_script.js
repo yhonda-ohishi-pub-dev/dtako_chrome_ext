@@ -1,36 +1,35 @@
+// ログインページ: 保存した認証情報を入れてログインする
+const RETRY_INTERVAL_MS = 30 * 1000;
 
-$(document).ready(() => {
+function login() {
+  // 複数のタブが同時にログインしないよう、タブをまたいで 1 つずつ処理する
+  return navigator.locks.request("dtako-login", async () => {
+    const { txtID2, txtID1, txtPass } = await chrome.storage.sync.get(["txtID2", "txtID1", "txtPass"]);
+    if (txtID2) $("#txtID2").val(txtID2);
+    if (txtID1) $("#txtID1").val(txtID1);
+    if (txtPass) $("#txtPass").val(txtPass);
+    if (!txtID2 || !txtID1 || !txtPass) return;
 
-  // console.log("ready2S")
-
-  // ポップアップで設定した認証情報を読み込む
-  chrome.storage.sync.get(['txtID2', 'txtID1', 'txtPass'], (result) => {
-    // 保存された値がある場合のみ入力
-    if (result.txtID2) {
-      $("#txtID2").val(result.txtID2);
-    }
-    if (result.txtID1) {
-      $("#txtID1").val(result.txtID1);
-    }
-    if (result.txtPass) {
-      $("#txtPass").val(result.txtPass);
+    // OK / キャンセルの確認 (ログインの重複など) は OK で進める
+    if ($("#popup_2").length) {
+      $("#popup_1")[0].click();
+      return;
     }
 
-    // すべての値が設定されている場合のみログインボタンをクリック
-    if (result.txtID2 && result.txtID1 && result.txtPass) {
-      $("#popup_1").click();
-    }
+    // 直前に試したばかりなら止める (パスワード違いで繰り返さない。サイトのメッセージもそのまま見せる)
+    const { lastLoginAt = 0 } = await chrome.storage.local.get("lastLoginAt");
+    if (Date.now() - lastLoginAt < RETRY_INTERVAL_MS) return;
+    await chrome.storage.local.set({ lastLoginAt: Date.now() });
+
+    // 「ログイン情報が消失しました」などのメッセージを閉じてからログインを押す
+    $("#popup_1").each((_, e) => e.click());
+    $("#imgLogin")[0].click();
   });
+}
 
-  // $('form#form1').submit();
-  // // $('#imgLogin').trigger(evt);
-  // if ($("#popup_container").is(":visible")) {
-  //   console.log("popup_containerVisible")
-  //   $('form#form1').submit();
+$(document).ready(login);
 
-  // }
-  // console.log($.cookie())
-  // // $("chkLoginStart").val(true)
-  // console.log("chkLoginStart")
-})
-
+// ポップアップで設定を保存したら、開いているログインページにも効かせる
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "sync" && (changes.txtID2 || changes.txtID1 || changes.txtPass)) login();
+});

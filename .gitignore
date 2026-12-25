@@ -15,3 +15,7 @@ node_modules/
 # OS files
 .DS_Store
 Thumbs.db
+
+
+# release.yml が作る梱包用フォルダ
+build/

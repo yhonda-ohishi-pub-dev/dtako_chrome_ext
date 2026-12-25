@@ -25,7 +25,8 @@ $(document).ready(() => {
   //   console.log("DataDisplay")
   //   console.log(request.message); // -> 選択範囲ちょうだい が出力される
   chrome.storage.sync.get(null, (options) => {
-    if (options.searchVal) {
+    // フィルターがオフのときは何もしない (ダイアログを手で操作できる)
+    if (options.filterEnabled !== false && options.searchVal) {
       $("#txtSVehicle").val(options.searchVal)
       $("#txtEVehicle").val(options.searchVal)
       port.postMessage({ event: "DataDisplayConfigSet" });
