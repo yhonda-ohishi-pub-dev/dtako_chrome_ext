@@ -81,3 +81,34 @@ chrome.runtime.onMessage.addListener((msg) => {
             break;
     }
 });
+
+// ショートカットキー: 車番の入力欄を開く。ポップアップを出せないときは小さなウィンドウで開く
+const SEARCH_WINDOW = chrome.runtime.getURL("html/index.html") + "#window";
+
+async function openSearch() {
+    const popups = () => chrome.runtime.getContexts({ contextTypes: ["POPUP"] });
+    if ((await popups()).length) return;
+    await chrome.action.openPopup().catch((e) => console.warn("openPopup", e));
+    await sleep(300);
+    if ((await popups()).length) return;
+
+    const [opened] = await chrome.runtime.getContexts({ contextTypes: ["TAB"], documentUrls: [SEARCH_WINDOW] });
+    if (opened) await chrome.windows.update(opened.windowId, { focused: true });
+    else await chrome.windows.create({ url: SEARCH_WINDOW, type: "popup", width: 360, height: 420, focused: true });
+}
+
+chrome.commands.onCommand.addListener((command) => {
+    if (command === "open-search") openSearch().catch((e) => console.error("openSearch", e));
+});
+
+// 更新でコマンドが変わると、前のコマンドが使っていたキーは次の読み込みまで割り当てられない。
+// 外れていたら 1 つの版につき 1 度だけ読み込み直す
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+    if (reason !== "update") return;
+    const command = (await chrome.commands.getAll()).find((c) => c.name === "open-search");
+    const { shortcutRetried } = await chrome.storage.local.get("shortcutRetried");
+    const { version } = chrome.runtime.getManifest();
+    if (command.shortcut || shortcutRetried === version) return;
+    await chrome.storage.local.set({ shortcutRetried: version });
+    chrome.runtime.reload();
+});
