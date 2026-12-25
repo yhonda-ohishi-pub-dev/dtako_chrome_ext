@@ -155,10 +155,10 @@ jobs:
         if ($res -notmatch '"pong":true') { throw "native host が応答しない" }
 
     - name: Upload MSI (PR で試す用)
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
-        name: dtako_chrome_ext-msi
         path: dtako_chrome_ext_*.msi
+        archive: false  # ZIP に包まず .msi のまま落とせるようにする
         if-no-files-found: error
 
     - name: Create Release and Upload Asset
