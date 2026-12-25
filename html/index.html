@@ -91,6 +91,69 @@
         background-color: #0056b3;
     }
 
+    .filter-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        cursor: pointer;
+    }
+
+    .filter-row input {
+        position: absolute;
+        opacity: 0;
+    }
+
+    .switch {
+        position: relative;
+        flex: none;
+        width: 36px;
+        height: 20px;
+        border-radius: 10px;
+        background-color: #bbb;
+    }
+
+    .switch::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background-color: white;
+    }
+
+    #filterToggle:checked + .switch {
+        background-color: #4CAF50;
+    }
+
+    #filterToggle:checked + .switch::after {
+        left: 18px;
+    }
+
+    #filterToggle:focus-visible + .switch {
+        outline: 2px solid #007bff;
+        outline-offset: 2px;
+    }
+
+    .version-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 10px;
+        font-size: 12px;
+        color: #555;
+    }
+
+    #updateMessage {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #333;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
     .settings-section.hidden {
         display: none;
     }
@@ -102,6 +165,11 @@
 <body>
     <div>
         <input type="text" id="carInput" placeholder="車番を入力" autofocus>
+        <label class="filter-row">
+            <input type="checkbox" id="filterToggle" checked>
+            <span class="switch"></span>
+            <span>車番フィルター: <b id="filterState">オン</b></span>
+        </label>
     </div>
 
     <div class="settings-section" id="settingsSection">
@@ -122,7 +190,13 @@
         <div id="statusMessage" class="status-message"></div>
     </div>
 
-    <button id="updateSettings" style="display: none;">設定を更新</button>
+    <button id="updateSettings" style="display: none;">ログイン設定を変更</button>
+
+    <div class="version-row">
+        <span id="versionText"></span>
+        <button id="checkUpdate">更新を確認</button>
+    </div>
+    <div id="updateMessage" role="status"></div>
 
     <script src="../jquery-3.7.1.min.js"></script>
     <script src="../popup.js"></script>

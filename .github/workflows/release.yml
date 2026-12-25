@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'  # v1.0, v1.1 などのタグでトリガー
+  pull_request:  # 梱包できるかの確認だけ (Release は作らない)
 
 permissions:
   contents: write
@@ -15,6 +16,21 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+
+    - name: Resolve version
+      shell: bash
+      run: |
+        set -euo pipefail
+        for f in *.js; do node --check "$f"; done
+        manifest=$(node -p "require('./manifest.json').version")
+        version="$manifest"
+        if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+        # 版がずれると自動更新が止まる (update.ps1 が照合する)
+        if [ "$version" != "$manifest" ]; then
+          echo "::error::タグ ($version) と manifest.json ($manifest) の版が違う"; exit 1
+        fi
+        echo "VERSION=$version" >> "$GITHUB_ENV"
+        echo "TAG=v$version" >> "$GITHUB_ENV"
 
     - name: Restore .pem file from secrets
       run: |
@@ -36,7 +52,7 @@ jobs:
 
         # 一時ディレクトリを作成してクリーンなファイルをコピー
         $currentDir = (Get-Location).Path
-        $tempExtDir = Join-Path $env:TEMP "chrome_ext_build"
+        $tempExtDir = Join-Path $currentDir "build\extension"
 
         if (Test-Path $tempExtDir) {
           Remove-Item $tempExtDir -Recurse -Force
@@ -47,6 +63,7 @@ jobs:
         $filesToCopy = @(
           "manifest.json",
           "background.js",
+          "updater.js",
           "content_script.js",
           "popup.js",
           "DataDisplayConfig.js",
@@ -66,6 +83,8 @@ jobs:
           if (Test-Path $sourcePath) {
             Copy-Item $sourcePath -Destination $tempExtDir -Recurse -Force
             Write-Host "Copied: $item"
+          } else {
+            throw "missing: $item"
           }
         }
 
@@ -84,46 +103,88 @@ jobs:
           exit 1
         }
 
-        # クリーンアップ
-        Remove-Item $tempExtDir -Recurse -Force
+        Remove-Item $pemFile -Force
       shell: powershell
 
     - name: Update update_manifest.xml
       run: |
-        $version = "${{ github.ref_name }}".TrimStart('v')
         $content = Get-Content update_manifest.xml -Raw
-        $content = $content -replace "version='[^']*'", "version='$version'"
-        $content = $content -replace "download/v[^/]*/", "download/${{ github.ref_name }}/"
+        # XML 宣言の version は触らない (書き換えると XML として読めなくなる)
+        $content = $content -replace "(<updatecheck\b[^>]*\s)version='[^']*'", "`${1}version='$env:VERSION'"
+        $content = $content -replace "download/v[^/]*/", "download/$env:TAG/"
         Set-Content update_manifest.xml $content
-        Write-Host "Updated update_manifest.xml with version $version"
+        $read = ([xml](Get-Content update_manifest.xml -Raw)).gupdate.app.updatecheck.version
+        if ($read -ne $env:VERSION) { throw "update_manifest.xml version: $read" }
       shell: powershell
 
-    - name: Create ZIP package
+    - name: Build MSI
+      # v5 固定 (v6 以降は EULA 同意を要求して落ちる)
       run: |
-        $zipFile = "dtako_chrome_ext_${{ github.ref_name }}.zip"
-        Compress-Archive -Path dtako_chrome_ext.crx -DestinationPath $zipFile
-        Write-Host "Created ZIP package: $zipFile"
-      shell: powershell
+        dotnet tool install --global wix --version 5.0.2
+        wix build installer/main.wxs -arch x64 -d Version=$env:VERSION -o "dtako_chrome_ext_$env:TAG.msi"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      shell: pwsh
+
+    - name: Create extension ZIP
+      run: |
+        $zip = "dtako_chrome_ext-extension.zip"
+        Compress-Archive -Path build/extension/* -DestinationPath $zip
+        (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() | Out-File -Encoding ascii "$zip.sha256"
+      shell: pwsh
+
+    - name: Smoke test MSI (インストール → 配置・登録・native host の応答)
+      shell: pwsh
+      run: |
+        $msi = (Resolve-Path "dtako_chrome_ext_$env:TAG.msi").Path
+        $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v msi.log" -Wait -PassThru
+        if ($p.ExitCode -ne 0) { Get-Content msi.log -Tail 60; throw "msiexec: $($p.ExitCode)" }
+        $root = "$env:LOCALAPPDATA\Programs\dtako_chrome_ext"
+        $ver = (Get-Content "$root\extension\manifest.json" -Raw | ConvertFrom-Json).version
+        if ($ver -ne $env:VERSION) { throw "installed version: $ver" }
+        $reg = (Get-Item 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\jp.ohishi.dtako_chrome_ext').GetValue('')
+        if ($reg -ne "$root\native-host-manifest.json") { throw "registry: $reg" }
+
+        $psi = [Diagnostics.ProcessStartInfo]::new("$env:ComSpec", "/c `"$root\host.bat`"")
+        $psi.RedirectStandardInput = $true; $psi.RedirectStandardOutput = $true; $psi.UseShellExecute = $false
+        $h = [Diagnostics.Process]::Start($psi)
+        $body = [Text.Encoding]::UTF8.GetBytes('{"cmd":"ping"}')
+        $in = $h.StandardInput.BaseStream
+        $in.Write([BitConverter]::GetBytes([int]$body.Length), 0, 4); $in.Write($body, 0, $body.Length); $in.Close()
+        $res = $h.StandardOutput.ReadToEnd()
+        Write-Host "host: $res"
+        if ($res -notmatch '"pong":true') { throw "native host が応答しない" }
+
+    - name: Upload MSI (PR で試す用)
+      uses: actions/upload-artifact@v4
+      with:
+        name: dtako_chrome_ext-msi
+        path: dtako_chrome_ext_*.msi
+        if-no-files-found: error
 
     - name: Create Release and Upload Asset
       id: create_release
+      if: github.ref_type == 'tag'
       uses: softprops/action-gh-release@v1
       with:
         files: |
-          dtako_chrome_ext_${{ github.ref_name }}.zip
+          dtako_chrome_ext_${{ github.ref_name }}.msi
+          dtako_chrome_ext-extension.zip
+          dtako_chrome_ext-extension.zip.sha256
           dtako_chrome_ext.crx
           update_manifest.xml
+          installer/update.ps1
+          installer/host.ps1
+          installer/host.bat
+        fail_on_unmatched_files: true
         name: Release ${{ github.ref_name }}
         body: |
           ## デジタコデータ取込補助 ${{ github.ref_name }}
 
           ### インストール方法
-          1. 下記の `dtako_chrome_ext_${{ github.ref_name }}.zip` をダウンロード
-          2. ZIPファイルを展開
-          3. Chromeを開いて `chrome://extensions/` にアクセス
-          4. 「デベロッパーモード」をONにする
-          5. `dtako_chrome_ext.crx` をChromeの拡張機能ページにドラッグ&ドロップ
-          6. 「拡張機能を追加」をクリック
+          1. 下記の `dtako_chrome_ext_${{ github.ref_name }}.msi` を実行 (管理者権限は不要)
+          2. Chromeで `chrome://extensions/` を開き、「デベロッパーモード」をONにする (入れた後もONのまま)
+          3. 以前の版が入っていれば削除する
+          4. 「パッケージ化されていない拡張機能を読み込む」で `%LOCALAPPDATA%\Programs\dtako_chrome_ext\extension` を選ぶ
 
           ### 使い方
           - Chromeツールバーの拡張機能アイコンをクリック
@@ -132,7 +193,7 @@ jobs:
 
           ### 注意事項
           - 拡張機能ID: cbopaljicfjeophjpnnbgdhcpnlhobcj
-          - 更新版も同じ手順でインストール可能（自動的に更新されます）
+          - MSIで入れた後の更新は自動です（デジタコのページを開いている間は、ポップアップの「今すぐ更新」で更新）
         draft: false
         prerelease: false
       env:

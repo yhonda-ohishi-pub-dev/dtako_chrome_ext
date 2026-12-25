@@ -1,4 +1,6 @@
 
+importScripts("updater.js");
+
 console.log(new Date())
 
 // グローバル変数を宣言

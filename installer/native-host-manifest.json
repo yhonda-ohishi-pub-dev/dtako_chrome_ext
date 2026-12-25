@@ -1,0 +1,9 @@
+{
+  "name": "jp.ohishi.dtako_chrome_ext",
+  "description": "dtako_chrome_ext local updater (runs update.ps1 on request)",
+  "path": "host.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://cbopaljicfjeophjpnnbgdhcpnlhobcj/"
+  ]
+}
