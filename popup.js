@@ -66,7 +66,7 @@ $("#carInput").trigger("focus").trigger("select");
 
 // ほかの拡張とキーが重なると Chrome は割り当てを外すので、そのときは設定画面へ案内する
 chrome.commands.getAll((commands) => {
-    const action = commands.find((c) => c.name === "_execute_action");
+    const action = commands.find((c) => c.name === "open-search");
     if (!action || !action.shortcut) $("#shortcutHelp").show();
 });
 $(document).on("click", "#shortcutHelp", () => {
@@ -109,5 +109,7 @@ $(document).on("keydown", "#carInput", (e) => {
         console.log("Enter pressed, car input:", carInputValue);
 
         chrome.runtime.sendMessage({ event: "search", carNumber: carInputValue });
+        // ショートカットから小さなウィンドウで開いたとき (background.js の openSearch) は閉じる
+        if (location.hash === "#window") window.close();
     }
 });
