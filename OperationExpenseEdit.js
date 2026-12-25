@@ -1,5 +1,4 @@
 console.log("OperationExpenseEdit")
-var port = chrome.runtime.connect({ name: "OperationExpenseEdit" });
 $(document).ready(() => {
 
     $(document).on("click", "#popup_1", () => {
@@ -26,8 +25,7 @@ $(document).ready(() => {
 
 
         console.log("OpeWorkEditBack:startdownload")
-        port.postMessage({ event: "startdownload" });
+        chrome.runtime.sendMessage({ event: "startdownload" });
     })
-    // port.postMessage({ opeNum: $("#carInput").val() });
 
 })

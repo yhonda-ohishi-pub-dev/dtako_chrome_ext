@@ -73,7 +73,6 @@ jobs:
           "updater.js",
           "content_script.js",
           "popup.js",
-          "DataDisplayConfig.js",
           "GeneralCsv.js",
           "OperationEdit.js",
           "OperationExpenseEdit.js",

@@ -1,47 +1,30 @@
+// 汎用CSV: 一覧の更新と、運行の CSV ダウンロード
+function startDownload() {
+    chrome.storage.sync.get(["opeNum"], ({ opeNum }) => {
+        if (!opeNum) return;
+        console.log("general:Openum:", opeNum)
+        $("table.gtable tr td:nth-child(1)").each((tr, element) => {
+            const cell = element.children[0];
+            if (cell && $("#" + cell.id).text() === opeNum) {
+                $("#" + cell.id).parent().click()
+                $("#btnCsv").click()
+            }
+        })
+    })
+}
 
-var port = chrome.runtime.connect({ name: "GeneralBack" });
-console.log("GeneralBack")
-port.onMessage.addListener(function (msg) {
-    console.log(msg);
-    if (msg.event) {
-        switch (msg.event) {
-            case "startdownload":
-                // console.log("GeneralBack:DataDisplayConfigSet")
-                chrome.storage.sync.get(null, (options) => {
-                    if (options.opeNum) {
-                        opeNum = options.opeNum
-                        console.log("general:Openum:", opeNum)
-                        $("table.gtable tr td:nth-child(1)").each((tr, element) => {
-                            if (element.children[0]) {
-                                if (opeNum) {
-                                    if ($("#" + element.children[0].id).text() === opeNum) {
-                                        $("#" + element.children[0].id).parent().click()
-                                        $("#btnCsv").click()
-                                    }
-                                }
-                            }
-                        })
-                    }
-                })
-                break
-            case "DataDisplayConfigSet":
-                $("#MainContent_ucDataSelect_btnConfig1").click();
-                break
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    switch (msg && msg.event) {
+        case "startdownload":
+            startDownload();
+            sendResponse({ ok: true });
+            break;
+        case "refreshList": {
+            // 返事をしてから更新する (更新するとこのページは読み込み直される)
+            const update = document.querySelector("#MainContent_ucDataSelect_btnUpdate, #btnUpdate, [id$='_btnUpdate']");
+            sendResponse({ ok: !!update });
+            if (update) setTimeout(() => update.click(), 0);
+            break;
         }
     }
 });
-
-
-$(document).ready(() => {
-    console.log("GeneralCsv")
-    chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-
-        if (request.message.event) {
-            switch (request.message.event) {
-                case "DataDisplayConfigSet":
-                    $("#MainContent_ucDataSelect_btnConfig1").click();
-                    break
-            }
-        }
-    })
-})

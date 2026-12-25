@@ -1,6 +1,6 @@
 {
   "name": "デジタコデータ取込補助(ctrl+shift+H)",
-  "version": "1.12",
+  "version": "1.13",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAp3keqNCWCdn/+48rywvuGJ/WqYTl9m5/u22E0xuZau0ZhfTzBNY8QwbhKDwOY+oqrARe3DfBg3gBLQBj2EAbf42thNLUZByBwOWGaHMKyETGt/B0JL+RKYWQZNHJvbIwIK77UJ70654ia7jKeXk6POrqLALOicrdi9Md1C3CqtdHieUBWS/aQd7JpSTMlck/OJbwmA/jQT5mnznF4j0pS1hOAmJ20cbIBFtPWMUEg7sDZ85LkBowCOUJNKNvEJV9DYr7GaWDIDSkMK+9snH+3u3B7btn4em56Yc8EVywLMvsO8CyJODHduc47uoQr0vLpZVDhqBHrfpzgizmP/lJCQIDAQAB",
   "manifest_version": 3,
   "background": {
@@ -51,16 +51,6 @@
         "jquery-3.7.1.min.js",
         "jquery.cookie.js",
         "OperationEdit.js"
-      ]
-    },
-    {
-      "matches": [
-        "https://theearth-np.com/F-GOS0030*DataDisplayConfig*.aspx*"
-      ],
-      "js": [
-        "jquery-3.7.1.min.js",
-        "jquery.cookie.js",
-        "DataDisplayConfig.js"
       ]
     },
     {
