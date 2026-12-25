@@ -69,12 +69,26 @@ $(document).on("click", "#updateSettings", () => {
     $("#updateSettings").hide();
 });
 
+// 開いたらすぐ車番を打てるようにする
+$("#carInput").trigger("focus").trigger("select");
+
+// ほかの拡張とキーが重なると Chrome は割り当てを外すので、そのときは設定画面へ案内する
+chrome.commands.getAll((commands) => {
+    const action = commands.find((c) => c.name === "_execute_action");
+    if (!action || !action.shortcut) $("#shortcutHelp").show();
+});
+$(document).on("click", "#shortcutHelp", () => {
+    chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+});
+
 // 設定を保存
 $(document).on("click", "#saveSettings", () => {
     const txtID2 = $("#txtID2Input").val();
     const txtID1 = $("#txtID1Input").val();
     const txtPass = $("#txtPassInput").val();
 
+    // 直前の失敗から間が無くても、保存した設定ですぐログインできるようにする
+    chrome.storage.local.remove("lastLoginAt");
     chrome.storage.sync.set({
         txtID2: txtID2,
         txtID1: txtID1,
