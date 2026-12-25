@@ -1,12 +1,4 @@
 console.log("popup.js")
-var port = chrome.runtime.connect({ name: "popup_back" });
-port.onMessage.addListener(function (msg) {
-    if (msg.event === "Who's there?") {
-
-        console.log("event:", msg.event)
-    }
-});
-
 // ページ読み込み時に保存済みの設定を読み込む
 $(document).ready(() => {
     chrome.storage.sync.get(['txtID2', 'txtID1', 'txtPass'], (result) => {
@@ -112,32 +104,10 @@ $(document).on("click", "#saveSettings", () => {
 console.log("popup.js loaded")
 $(document).on("keydown", "#carInput", (e) => {
     if (e.keyCode == 13) {
-        const carInputValue = $("#carInput").val();
+        const carInputValue = $("#carInput").val().trim();
+        if (!carInputValue) return;
         console.log("Enter pressed, car input:", carInputValue);
 
-        chrome.storage.sync.set(
-            { searchVal: carInputValue },
-            () => {
-                console.log("Saved searchVal:", carInputValue);
-            }
-        );
-
-        port.postMessage({ carinput: carInputValue });
-        console.log("Sent message to background:", carInputValue);
+        chrome.runtime.sendMessage({ event: "search", carNumber: carInputValue });
     }
 });
-
-$(document).on("click", "#testBtn", () => {
-    // console.log("testBtn")
-    alert("test")
-    chrome.storage.sync.set(
-        { opeNum: "2410140643300000003792" }
-    );
-
-
-    port.postMessage({ event: "startdownload" });
-})
-
-// $("#OpenBtn").click(() => {
-//     chrome.runtime.sendMessage({ event: "openTabs" });
-// })
