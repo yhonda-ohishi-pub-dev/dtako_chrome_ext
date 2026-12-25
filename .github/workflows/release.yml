@@ -4,7 +4,7 @@ on:
   push:
     tags:
       - 'v*'  # v1.0, v1.1 などのタグでトリガー
-  pull_request:  # 梱包できるかの確認だけ (Release は作らない)
+  pull_request:  # 試用版 (dev-番号) を prerelease で出す。latest にはならず、自動更新の対象外
 
 permissions:
   contents: write
@@ -31,6 +31,13 @@ jobs:
         fi
         echo "VERSION=$version" >> "$GITHUB_ENV"
         echo "TAG=v$version" >> "$GITHUB_ENV"
+        if [ "$GITHUB_REF_TYPE" = tag ]; then
+          echo "RELEASE_TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=Release $GITHUB_REF_NAME" >> "$GITHUB_ENV"
+        else
+          echo "RELEASE_TAG=dev-$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          echo "RELEASE_NAME=v$version 試用版 (dev-$GITHUB_RUN_NUMBER)" >> "$GITHUB_ENV"
+        fi
 
     - name: Restore .pem file from secrets
       run: |
@@ -121,7 +128,7 @@ jobs:
       # v5 固定 (v6 以降は EULA 同意を要求して落ちる)
       run: |
         dotnet tool install --global wix --version 5.0.2
-        wix build installer/main.wxs -arch x64 -d Version=$env:VERSION -o "dtako_chrome_ext_$env:TAG.msi"
+        wix build installer/main.wxs -arch x64 -d Version=$env:VERSION -o dtako_chrome_ext.msi
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       shell: pwsh
 
@@ -135,7 +142,7 @@ jobs:
     - name: Smoke test MSI (インストール → 配置・登録・native host の応答)
       shell: pwsh
       run: |
-        $msi = (Resolve-Path "dtako_chrome_ext_$env:TAG.msi").Path
+        $msi = (Resolve-Path dtako_chrome_ext.msi).Path
         $p = Start-Process msiexec -ArgumentList "/i `"$msi`" /qn /l*v msi.log" -Wait -PassThru
         if ($p.ExitCode -ne 0) { Get-Content msi.log -Tail 60; throw "msiexec: $($p.ExitCode)" }
         $root = "$env:LOCALAPPDATA\Programs\dtako_chrome_ext"
@@ -154,20 +161,16 @@ jobs:
         Write-Host "host: $res"
         if ($res -notmatch '"pong":true') { throw "native host が応答しない" }
 
-    - name: Upload MSI (PR で試す用)
-      uses: actions/upload-artifact@v7
-      with:
-        path: dtako_chrome_ext_*.msi
-        archive: false  # ZIP に包まず .msi のまま落とせるようにする
-        if-no-files-found: error
-
     - name: Create Release and Upload Asset
       id: create_release
-      if: github.ref_type == 'tag'
+      # fork からの PR は書き込み権限が無いので飛ばす
+      if: github.ref_type == 'tag' || github.event.pull_request.head.repo.full_name == github.repository
       uses: softprops/action-gh-release@v1
       with:
+        tag_name: ${{ env.RELEASE_TAG }}
+        target_commitish: ${{ github.event.pull_request.head.sha || github.sha }}
         files: |
-          dtako_chrome_ext_${{ github.ref_name }}.msi
+          dtako_chrome_ext.msi
           dtako_chrome_ext-extension.zip
           dtako_chrome_ext-extension.zip.sha256
           dtako_chrome_ext.crx
@@ -176,12 +179,12 @@ jobs:
           installer/host.ps1
           installer/host.bat
         fail_on_unmatched_files: true
-        name: Release ${{ github.ref_name }}
+        name: ${{ env.RELEASE_NAME }}
         body: |
-          ## デジタコデータ取込補助 ${{ github.ref_name }}
+          ## デジタコデータ取込補助 ${{ env.TAG }}
 
           ### インストール方法
-          1. 下記の `dtako_chrome_ext_${{ github.ref_name }}.msi` を実行 (管理者権限は不要)
+          1. 下記の `dtako_chrome_ext.msi` を実行 (管理者権限は不要)
           2. Chromeで `chrome://extensions/` を開き、「デベロッパーモード」をONにする (入れた後もONのまま)
           3. 以前の版が入っていれば削除する
           4. 「パッケージ化されていない拡張機能を読み込む」で `%LOCALAPPDATA%\Programs\dtako_chrome_ext\extension` を選ぶ
@@ -195,6 +198,6 @@ jobs:
           - 拡張機能ID: cbopaljicfjeophjpnnbgdhcpnlhobcj
           - MSIで入れた後の更新は自動です（デジタコのページを開いている間は、ポップアップの「今すぐ更新」で更新）
         draft: false
-        prerelease: false
+        prerelease: ${{ github.ref_type != 'tag' }}
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -2,7 +2,7 @@
 
 ## 推奨：MSI を使う（自動更新対応）
 
-1. https://github.com/yhonda-ohishi-pub-dev/dtako_chrome_ext/releases/latest から `dtako_chrome_ext_v*.msi` をダウンロードして実行（管理者権限は不要）
+1. https://github.com/yhonda-ohishi-pub-dev/dtako_chrome_ext/releases/latest/download/dtako_chrome_ext.msi をダウンロードして実行（管理者権限は不要）
 2. Chrome で `chrome://extensions/` を開き、右上の「デベロッパーモード」を ON にする（**入れた後も ON のまま**にしてください。OFF だと更新のときに Chrome が拡張機能を無効にします）
 3. 以前の版が入っていれば「削除」する（ログイン設定は入れ直しが必要になることがあります）
 4. 「パッケージ化されていない拡張機能を読み込む」をクリックし、`%LOCALAPPDATA%\Programs\dtako_chrome_ext\extension` を選ぶ
